@@ -15,14 +15,12 @@ en=$2
 #stty erase ^h
 setenforce 0
 
-centosV=`cat /etc/redhat-release|sed -r 's/.* ([0-9]+)\..*/\1/'`
+centosV=`cat /etc/redhat-release | sed -r 's/^[^0-9]*([0-9]+).*/\1/'`
 
-if [ $centosV != 7 ] ; then 
-    if [ $centosV != 8 ] ; then 
-        echo "unsigned version"
-        exit
-    fi
-fi
+case "$centosV" in
+    7|8|9) ;;
+    *) echo "unsupported CentOS version: $centosV"; exit 1 ;;
+esac
 
 
 if [ -f "/usr/lib/systemd/system/mysqld.service" ]; then
@@ -51,13 +49,17 @@ dovecot_install(){
 
 
 amavis_install(){
-    yum -y install amavisd-new clamav-server clamav-server-systemd
-    
-    if ! rpm -qa | grep amavis > /dev/null;then
+    if [ "$centosV" = 9 ]; then
+        yum -y install amavis clamav clamav-freshclam
+    else
+        yum -y install amavisd-new clamav-server clamav-server-systemd
+    fi
+
+    if ! rpm -qa | grep -Eq 'amavis|amavisd' > /dev/null;then
         echo "amavisd Installation failed"
         exit 1
     fi
-    
+
 }
 
 down_rpm(){
@@ -100,6 +102,7 @@ config_file(){
     mv /etc/my.cnf /etc/my.cnf.backup
     ln -s /ewomail/mysql/etc/my.cnf /etc
     cp -rf $cur_dir/soft/dovecot.service /usr/lib/systemd/system
+    cp -rf $cur_dir/soft/mysqld.service /usr/lib/systemd/system
     
     
     cp -rf $cur_dir/config/dovecot /etc
@@ -119,6 +122,11 @@ config_file(){
     cp -rf $cur_dir/config/fail2ban/jail.local /etc/fail2ban
     cp -rf $cur_dir/config/fail2ban/postfix.ewomail.conf /etc/fail2ban/filter.d
     cp -rf $cur_dir/config/fail2ban/postfix.ewomail.user.conf /etc/fail2ban/filter.d
+
+    mkdir -p /etc/clamd.d
+    cp -rf $cur_dir/config/clamav/clamd.amavisd.conf /etc/clamd.d/amavisd.conf
+    mkdir -p /run/clamd.amavisd
+    chown amavis:amavis /run/clamd.amavisd
     
     
     cp -rf $cur_dir/soft/dovecot-openssl.cnf /usr/local/dovecot/share/doc/dovecot/dovecot-openssl.cnf
@@ -159,16 +167,27 @@ init(){
         epel_replace
     fi
     
-    if [ $centosV = 8 ] ; then 
+    if [ "$centosV" = 8 ] ; then
         dnf config-manager --set-enabled powertools
         if [ $? -ne 0 ]; then
             dnf config-manager --set-enabled PowerTools
         fi
         yum -y install postfix postfix-mysql mariadb-devel
-        
     fi
-    
-    yum -y install postfix pypolicyd-spf perl-DBI oniguruma-devel libtool-ltdl freetype libpng libjpeg fail2ban unzip wget nscd
+
+    if [ "$centosV" = 9 ] ; then
+        dnf config-manager --set-enabled crb || true
+        yum -y install postfix postfix-mysql mariadb-devel mariadb-connector-c-devel spamassassin
+    fi
+
+    if [ "$centosV" = 9 ] ; then
+        base_pkgs="pypolicyd-spf perl-DBI oniguruma-devel libtool-ltdl freetype libpng libjpeg-turbo fail2ban unzip wget nscd"
+        compat_pkgs="compat-openssl11 libxcrypt-compat mariadb-connector-c openldap-compat openldap"
+    else
+        base_pkgs="pypolicyd-spf perl-DBI oniguruma-devel libtool-ltdl freetype libpng libjpeg fail2ban unzip wget nscd"
+        compat_pkgs=""
+    fi
+    yum -y install $base_pkgs $compat_pkgs
     amavis_install
     down_rpm
     
@@ -245,14 +264,13 @@ init(){
     firewall-cmd --reload
     
     systemctl daemon-reload
-    systemctl enable postfix dovecot amavisd spamassassin fail2ban php-fpm nginx mysqld firewalld nscd
-    
+    systemctl enable postfix dovecot amavisd clamd@amavisd spamassassin fail2ban php-fpm nginx mysqld firewalld nscd
+
     systemctl restart mysqld php-fpm nginx postfix dovecot fail2ban spamassassin nscd
-    
-    if [ $centosV = 7 ] ; then 
-        freshclam
-    fi
-    
+
+    freshclam
+    systemctl restart clamd@amavisd
+
     systemctl restart amavisd
         
     

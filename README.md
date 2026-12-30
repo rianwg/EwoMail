@@ -25,7 +25,7 @@ Rainloop：webmail
 
 ### 安装环境
 
-centos 7/8系统，服务器需要干净环境，全新安装的系统。
+centos 7/8/9 系统（CentOS 7、8、Stream 9 已验证），服务器需要干净环境，全新安装的系统。
 
 最低配置要求
 
@@ -41,7 +41,7 @@ CPU：1核
 
 **国外网络** 请在安装域名后面加空格加en，例如  sh ./start.sh ewomail.cn en
 
-### centos7/8
+### centos7/8/9
 
 ```
 yum -y install git

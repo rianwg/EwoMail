@@ -1,0 +1,14 @@
+[Unit]
+Description=MySQL Server (EwoMail)
+After=network.target syslog.target
+
+[Service]
+Type=simple
+User=mysql
+Group=mysql
+ExecStart=/ewomail/mysql/bin/mysqld_safe --defaults-file=/ewomail/mysql/etc/my.cnf
+Restart=on-failure
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
