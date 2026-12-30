@@ -116,6 +116,35 @@ Rout::put('edit',function(){
     E::success(1001);
 });
 
+//批量添加邮箱页面
+Rout::get('batch',function(){
+    Admin::setMenu(102,'批量添加邮箱');
+    Tp::display();
+});
+
+//批量添加邮箱保存
+Rout::put('batch',function(){
+    Admin::setMenu(101);
+    $users = new User();
+    $r = $users->batchAdd();
+    $ok = $r['ok'];
+    $fail = $r['fail'];
+    if($ok==0){
+        $msg = '创建失败：'.implode('；', array_slice($fail,0,10));
+        E::error($msg);
+    }
+    $msg = '成功创建 '.$ok.' 个邮箱';
+    if($fail){
+        $msg .= '，失败 '.count($fail).' 个：'.implode('；', array_slice($fail,0,10));
+    }
+    $logData = [
+        'ac'=>'add',
+        'c'=>'批量添加邮箱：成功'.$ok.'个，失败'.count($fail).'个'
+    ];
+    AdminLog::save($logData);
+    E::success($msg);
+});
+
 
 //邮件系统设置
 Rout::get('config',function(){

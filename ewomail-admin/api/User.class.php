@@ -133,6 +133,105 @@ class User extends App
     }
 
     /**
+     * 批量添加邮箱账号
+     * 每行一条，格式：账号@域名:密码 或 账号@域名,密码；省略密码则使用下方统一密码
+     * @return array ['ok'=>成功数, 'fail'=>失败清单, 'success'=>成功清单]
+     */
+    public function batchAdd()
+    {
+        $accounts = ipost('accounts');
+        $commonPwd = trim($_POST['password']);
+        $commonPwd2 = trim($_POST['password2']);
+        $active = intval(ipost('active'));
+        if($active!==0 && $active!==1){
+            $active = 1;
+        }
+
+        // 使用统一密码时校验两次一致、长度合规
+        $useCommon = $commonPwd !== '';
+        if($useCommon){
+            if($commonPwd !== $commonPwd2){
+                E::error(2021);
+            }
+            if(strlen($commonPwd)<8 || strlen($commonPwd)>20){
+                E::error(2020);
+            }
+        }
+
+        $lines = preg_split('/\r\n|\r|\n/', $accounts);
+        $ok = 0;
+        $success = [];
+        $fail = [];
+
+        foreach($lines as $line){
+            $line = trim($line);
+            if($line==='' || substr($line,0,1)==='#'){
+                continue;
+            }
+
+            // 兼容冒号或逗号分隔账号与密码
+            if(strpos($line, ':') !== false){
+                $parts = explode(':', $line, 2);
+            }elseif(strpos($line, ',') !== false){
+                $parts = explode(',', $line, 2);
+            }else{
+                $parts = [$line, ''];
+            }
+
+            $email = strtolower(trim($parts[0]));
+            $rowPwd = trim($parts[1]);
+            $pwd = $rowPwd !== '' ? $rowPwd : $commonPwd;
+
+            if(!check_email($email)){
+                $fail[] = $email.'：邮箱格式错误';
+                continue;
+            }
+
+            $arr = explode('@', $email);
+            $name = $arr[0];
+            $domain = $arr[1];
+            if(strlen($name)<1){
+                $fail[] = $email.'：账号名无效';
+                continue;
+            }
+
+            $domainRow = App::$db->getOne("select * from ".table("domains")." where name='$domain'");
+            if(!$domainRow){
+                $fail[] = $email.'：域名不存在';
+                continue;
+            }
+
+            if(App::$db->count("select count(id) from ".table("users")." where email='$email'")){
+                $fail[] = $email.'：邮箱已存在';
+                continue;
+            }
+
+            if(strlen($pwd)<8 || strlen($pwd)>20){
+                $fail[] = $email.'：密码长度需8-20位';
+                continue;
+            }
+
+            $newData = [
+                'email'=>$email,
+                'active'=>$active,
+                'domain_id'=>$domainRow['id'],
+                'password'=>md5($pwd),
+                'limits'=>1,
+                'limitg'=>1,
+                'uname'=>'',
+                'tel'=>'',
+                'maildir'=>$this->createMailDir($name,$domain),
+                'ctime'=>App::$format,
+            ];
+            App::$db->insert('users', $newData);
+            $ok++;
+            $success[] = $email;
+        }
+
+        return ['ok'=>$ok, 'fail'=>$fail, 'success'=>$success];
+    }
+
+    /**
      * 删除数据
      * @param $id
      */

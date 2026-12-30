@@ -1,0 +1,62 @@
+{include file="$HOME/header.html"}
+<div class="admin">
+	<form method="post" class="form-x" action="{U('Users/batch')}" id="myform">
+
+		<div class="form-group">
+			<div class="label">
+				<label for="accounts">邮箱列表</label>
+			</div>
+			<div class="field">
+				<textarea class="input" name="accounts" rows="12" cols="70" style="min-width:520px;" placeholder="每行一个邮箱，格式：账号@域名:密码 或 账号@域名,密码&#10;省略密码则使用下方统一密码：&#10;user01@blueline.sbs:Blueline@2026&#10;user02@blueline.sbs&#10;user03@blueline.sbs,Blueline@2026" data-validate="required:请填写要批量添加的邮箱列表"></textarea>
+				<div class="tips">每行一条，支持冒号“:”或逗号“,”分隔账号与密码；以“#”开头的行视为注释，空行自动忽略。重复账号、格式错误或域名不存在的条目会被跳过并在结果中提示。</div>
+			</div>
+		</div>
+
+		<div class="form-group">
+			<div class="label">
+				<label for="password">统一密码</label>
+			</div>
+			<div class="field">
+				<input type="password" class="input" name="password" size="50" placeholder="8-20 位；行内已带密码时可留空" />
+			</div>
+		</div>
+		<div class="form-group">
+			<div class="label">
+				<label for="password2">确认统一密码</label>
+			</div>
+			<div class="field">
+				<input type="password" class="input" name="password2" size="50" placeholder="再次输入统一密码" />
+			</div>
+		</div>
+
+		<div class="form-group">
+			<div class="label">
+				<label>状态</label>
+			</div>
+			<div class="field">
+				<div class="button-group button-group-small radio">
+					<label class="button active">
+						<input name="active" value="1" checked="checked" type="radio"><span class="icon icon-check"></span>启用</label>
+					<label class="button">
+						<input name="active" value="0" type="radio"><span class="icon icon-check"></span>禁用</label>
+				</div>
+			</div>
+		</div>
+
+		<div class="form-button">
+			<input type="hidden" name="_method" value="put" />
+			<button class="button bg-main" type="submit" id="mysubmit">批量添加</button>
+			<a class="button" href="{U('Users')}">返回列表</a>
+		</div>
+	</form>
+	<script>
+		$(function(){
+			//提交数据
+			$("#mysubmit").click(function(){
+				$("#myform").putData();
+				return false;
+			})
+		})
+	</script>
+</div>
+{include file="$HOME/footer.html"}
