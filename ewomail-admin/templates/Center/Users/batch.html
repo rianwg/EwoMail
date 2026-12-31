@@ -2,13 +2,64 @@
 <div class="admin">
 	<form method="post" class="form-x" action="{U('Users/batch')}" id="myform">
 
-		<div class="form-group">
-			<div class="label">
-				<label for="accounts">邮箱列表</label>
-			</div>
-			<div class="field">
-				<textarea class="input" name="accounts" rows="12" cols="70" style="min-width:520px;" placeholder="每行一个邮箱，格式：账号@域名:密码 或 账号@域名,密码&#10;省略密码则使用下方统一密码：&#10;user01@blueline.sbs:Blueline@2026&#10;user02@blueline.sbs&#10;user03@blueline.sbs,Blueline@2026" data-validate="required:请填写要批量添加的邮箱列表"></textarea>
-				<div class="tips">每行一条，支持冒号“:”或逗号“,”分隔账号与密码；以“#”开头的行视为注释，空行自动忽略。重复账号、格式错误或域名不存在的条目会被跳过并在结果中提示。</div>
+		<div class="panel admin-panel">
+			<div class="panel-head"><strong>按前缀批量生成</strong></div>
+			<div class="padding">
+				<div class="form-group">
+					<div class="label">
+						<label for="prefix">账号前缀</label>
+					</div>
+					<div class="field">
+						<input type="text" class="input" name="prefix" size="30" value="{$smarty.post.prefix}" placeholder="如 qwfkgil" />
+						<div class="tips">字母、数字、下划线，1-20 位；最终邮箱为 前缀+序号@域名。</div>
+					</div>
+				</div>
+
+				<div class="form-group">
+					<div class="label">
+						<label for="domain">域名</label>
+					</div>
+					<div class="field">
+						<select class="input" name="domain" style="width:220px;">
+							{foreach $domains as $d}
+							<option value="{$d.name}">{$d.name}</option>
+							{/foreach}
+						</select>
+					</div>
+				</div>
+
+				<div class="form-group">
+					<div class="label">
+						<label>序号类型</label>
+					</div>
+					<div class="field">
+						<div class="button-group button-group-small radio">
+							<label class="button active">
+								<input name="seq_type" value="number" checked="checked" type="radio"><span class="icon icon-check"></span>数字序号</label>
+							<label class="button">
+								<input name="seq_type" value="alpha" type="radio"><span class="icon icon-check"></span>字母序号</label>
+						</div>
+						<div class="tips" id="seq_tip">数字：从起始数字开始，如起始 1、个数 3 → qwfkgil01、qwfkgil02、qwfkgil03。</div>
+					</div>
+				</div>
+
+				<div class="form-group">
+					<div class="label">
+						<label for="start">起始值</label>
+					</div>
+					<div class="field">
+						<input type="text" class="input" name="start" size="30" id="start" placeholder="数字起始，如 1" />
+					</div>
+				</div>
+
+				<div class="form-group">
+					<div class="label">
+						<label for="count">生成个数</label>
+					</div>
+					<div class="field">
+						<input type="text" class="input" name="count" size="30" placeholder="1-500，如 10" />
+					</div>
+				</div>
 			</div>
 		</div>
 
@@ -17,7 +68,7 @@
 				<label for="password">统一密码</label>
 			</div>
 			<div class="field">
-				<input type="password" class="input" name="password" size="50" placeholder="8-20 位；行内已带密码时可留空" />
+				<input type="password" class="input" name="password" size="50" placeholder="8-20 位，本批邮箱共用此密码" />
 			</div>
 		</div>
 		<div class="form-group">
@@ -48,6 +99,14 @@
 			<button class="button bg-main" type="submit" id="mysubmit">批量添加</button>
 			<a class="button" href="{U('Users')}">返回列表</a>
 		</div>
+
+		<div class="panel admin-panel" style="margin-top:15px;">
+			<div class="panel-head"><strong>备用：逐条粘贴</strong></div>
+			<div class="padding">
+				<textarea class="input" name="accounts" rows="8" cols="70" style="min-width:520px;" placeholder="每行一个完整邮箱；留空则使用上面的前缀生成方式。格式：账号@域名:密码 或 账号@域名,密码"></textarea>
+				<div class="tips">每行一条，支持冒号“:”或逗号“,”分隔账号与密码；以“#”开头视为注释，空行忽略。重复账号、格式错误或域名不存在的条目会被跳过。填写了此处内容时，将忽略上面的前缀生成规则。</div>
+			</div>
+		</div>
 	</form>
 	<script>
 		$(function(){
@@ -55,7 +114,19 @@
 			$("#mysubmit").click(function(){
 				$("#myform").putData();
 				return false;
-			})
+			});
+
+			//序号类型切换
+			$("input[name='seq_type']").change(function(){
+				var v = $(this).val();
+				if(v=='alpha'){
+					$("#start").attr("placeholder","字母起始，如 a");
+					$("#seq_tip").text("字母：从起始字母开始，如起始 a、个数 3 → qwfkgila、qwfkgilb、qwfkgilc；超过 z 自动进位 aa、ab…");
+				}else{
+					$("#start").attr("placeholder","数字起始，如 1");
+					$("#seq_tip").text("数字：从起始数字开始，如起始 1、个数 3 → qwfkgil01、qwfkgil02、qwfkgil03。");
+				}
+			});
 		})
 	</script>
 </div>

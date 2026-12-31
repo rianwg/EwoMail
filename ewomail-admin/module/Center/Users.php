@@ -119,6 +119,8 @@ Rout::put('edit',function(){
 //批量添加邮箱页面
 Rout::get('batch',function(){
     Admin::setMenu(102,'批量添加邮箱');
+    $domains = App::$db->select("select * from ".table("domains")." where active=1");
+    Tp::assign(['domains'=>$domains]);
     Tp::display();
 });
 
@@ -126,7 +128,11 @@ Rout::get('batch',function(){
 Rout::put('batch',function(){
     Admin::setMenu(101);
     $users = new User();
-    $r = $users->batchAdd();
+    if(ipost('prefix')!==''){
+        $r = $users->batchGenerate();
+    }else{
+        $r = $users->batchAdd();
+    }
     $ok = $r['ok'];
     $fail = $r['fail'];
     if($ok==0){

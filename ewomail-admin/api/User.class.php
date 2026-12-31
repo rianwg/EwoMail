@@ -232,6 +232,119 @@ class User extends App
     }
 
     /**
+     * 按前缀 + 起始序号/字母 + 个数批量生成邮箱
+     * 序列类型 number：数字起始，两位补零（个数超 99 自动加长）；alpha：字母起始，bijective 26 进制进位 a-z, aa,ab...
+     * @return array ['ok'=>成功数, 'fail'=>失败清单, 'success'=>成功清单]
+     */
+    public function batchGenerate()
+    {
+        $prefix  = strtolower(trim(ipost('prefix')));
+        $domain  = strtolower(trim(ipost('domain')));
+        $seqType = ipost('seq_type') === 'alpha' ? 'alpha' : 'number';
+        $start   = trim(ipost('start'));
+        $count   = intval(ipost('count'));
+        $commonPwd  = trim($_POST['password']);
+        $commonPwd2 = trim($_POST['password2']);
+        $active  = intval(ipost('active'));
+        if($active!==0 && $active!==1){
+            $active = 1;
+        }
+
+        if(!preg_match('/^[a-z0-9_]{1,20}$/', $prefix)){
+            E::error('邮箱前缀只能含字母、数字、下划线，长度 1-20 位');
+        }
+        if($count<1 || $count>500){
+            E::error('生成个数需在 1-500 之间');
+        }
+        if($commonPwd===''){
+            E::error('请填写统一密码');
+        }
+        if($commonPwd !== $commonPwd2){
+            E::error(2021);
+        }
+        if(strlen($commonPwd)<8 || strlen($commonPwd)>20){
+            E::error(2020);
+        }
+
+        $domainRow = App::$db->getOne("select * from ".table("domains")." where name='".addslashes($domain)."'");
+        if(!$domainRow){
+            E::error('域名不存在：'.$domain);
+        }
+
+        $startIdx = 0;
+        if($seqType==='number'){
+            if(!preg_match('/^\d+$/', $start)){
+                E::error('数字起始需为非负整数');
+            }
+            $startIdx = intval($start);
+        }else{
+            if(!preg_match('/^[a-z]$/', strtolower($start))){
+                E::error('字母起始需为 a-z 中的单个字母');
+            }
+            $startIdx = ord(strtolower($start)) - 97;
+        }
+
+        $ok = 0;
+        $success = [];
+        $fail = [];
+        $maxSeq = $startIdx + $count - 1;
+        $numLen = $seqType==='number' ? max(2, strlen((string)$maxSeq)) : 0;
+
+        for($i=0; $i<$count; $i++){
+            if($seqType==='number'){
+                $seq = str_pad((string)($startIdx+$i), $numLen, '0', STR_PAD_LEFT);
+            }else{
+                $seq = $this->alphaSeq($startIdx+$i);
+            }
+            $name  = $prefix.$seq;
+            $email = $name.'@'.$domain;
+
+            if(!check_email($email)){
+                $fail[] = $email.'：邮箱格式错误';
+                continue;
+            }
+            if(App::$db->count("select count(id) from ".table("users")." where email='".addslashes($email)."'")){
+                $fail[] = $email.'：邮箱已存在';
+                continue;
+            }
+
+            $newData = [
+                'email'=>$email,
+                'active'=>$active,
+                'domain_id'=>$domainRow['id'],
+                'password'=>md5($commonPwd),
+                'limits'=>1,
+                'limitg'=>1,
+                'uname'=>'',
+                'tel'=>'',
+                'maildir'=>$this->createMailDir($name,$domain),
+                'ctime'=>App::$format,
+            ];
+            App::$db->insert('users', $newData);
+            $ok++;
+            $success[] = $email;
+        }
+
+        return ['ok'=>$ok, 'fail'=>$fail, 'success'=>$success];
+    }
+
+    /**
+     * bijective base26 序号：0=>a, 25=>z, 26=>aa, 27=>ab
+     * @param int $n
+     * @return string
+     */
+    protected function alphaSeq($n)
+    {
+        $s = '';
+        do{
+            $r = $n % 26;
+            $s = chr(97+$r).$s;
+            $n = intval($n/26) - 1;
+        }while($n>=0);
+        return $s;
+    }
+
+    /**
      * 删除数据
      * @param $id
      */
